@@ -3,21 +3,27 @@ const cors = require('cors');
 const { exec } = require('child_process');
 const app = express();
 
-// Render එකෙන් ඔටෝ දෙන Port එක ගන්නවා, නැත්නම් 3000
-const PORT = process.env.PORT || 3000;
+// Render එකෙන් දෙන Port එක ගන්නවා, නැත්නම් 10000
+const PORT = process.env.PORT || 10000;
 
 app.use(cors());
 app.use(express.json());
+
+// මුල් පිටුවට එන අයට පේන්න පොඩි මැසේජ් එකක් (Cannot GET / එක නැති කරන්න)
+app.get('/', (req, res) => {
+    res.send("YT-MP3 Backend API is running perfectly!");
+});
 
 // 1. වීඩියෝ විස්තර ගන්න තැන
 app.get('/api/info', (req, res) => {
     const videoUrl = req.query.url;
     if (!videoUrl) return res.status(400).json({ error: "URL is required" });
 
-    // Linux වලදී නිකන්ම yt-dlp විතරයි පාවිච්චි කරන්නේ (.exe නෑ)
-    exec(`./yt-dlp -j "${videoUrl}"`, (error, stdout, stderr) => {
+    // Linux වල ෂුවර්ම ක්‍රමය වෙන python3 ./yt-dlp පාවිච්චි කරලා තියෙන්නේ
+    exec(`python3 ./yt-dlp -j "${videoUrl}"`, (error, stdout, stderr) => {
         if (error) {
-            return res.status(500).json({ error: "Failed to fetch video info." });
+            console.error("yt-dlp error:", stderr);
+            return res.status(500).json({ error: "Failed to fetch video info. Permission or YouTube block issue." });
         }
         try {
             const info = JSON.parse(stdout);
@@ -40,8 +46,8 @@ app.get('/api/download', (req, res) => {
     res.header('Content-Disposition', 'attachment; filename="audio.mp3"');
     res.header('Content-Type', 'audio/mpeg');
 
-    // සර්වර් එක ඇතුළෙන්ම Convert කරලා Stream කරනවා
-    const downloader = exec(`./yt-dlp -x --audio-format mp3 -o - "${videoUrl}"`);
+    // python3 හරහා convert කරලා stream කරනවා
+    const downloader = exec(`python3 ./yt-dlp -x --audio-format mp3 -o - "${videoUrl}"`);
     downloader.stdout.pipe(res);
 });
 
